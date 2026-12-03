@@ -1,87 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Khethlaji Frame Shop — Voice Billing</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; max-width: 520px; margin-inline: auto; }
-    h1 { font-size: 1.2rem; margin: 0 0 12px; color: #38bdf8; text-align: center; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-    .stat { background: #1e293b; padding: 12px 8px; border-radius: 12px; text-align: center; cursor: pointer; border: 2px solid transparent; }
-    .stat.active { border-color: #38bdf8; }
-    .stat strong { display: block; font-size: 1.4rem; }
-    .stat span { font-size: 0.75rem; color: #94a3b8; }
-    .mic-box { background: #1e293b; border-radius: 16px; padding: 20px; text-align: center; margin-bottom: 16px; }
-    #micBtn { width: 88px; height: 88px; border-radius: 50%; border: none; background: #ef4444; color: white; font-size: 2rem; cursor: pointer; box-shadow: 0 0 0 8px rgba(239,68,68,0.2); }
-    #micBtn.listening { background: #22c55e; animation: pulse 1s infinite; }
-    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.07); } 100% { transform: scale(1); } }
-    #transcript { margin-top: 12px; font-size: 0.95rem; color: #cbd5e1; min-height: 24px; word-break: break-word; }
-    .bill-card, .order-item { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-    .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 0.9rem; gap: 8px; }
-    .btns { display: flex; gap: 8px; margin-top: 10px; }
-    button.action { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .pdf-btn { background: #38bdf8; color: #0f172a; }
-    .wa-btn { background: #22c55e; color: #052e16; }
-    .done-btn { background: #f59e0b; color: #0f172a; }
-    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-    .Pending { background: #fef3c7; color: #92400e; }
-    .Completed { background: #dcfce7; color: #166534; }
-  </style>
-</head>
-<body>
-  <h1>Frame Shop Voice Billing</h1>
-
-  <div class="stats">
-    <div class="stat active" onclick="setFilter('ALL', this)"><strong id="cTotal">0</strong><span>Total Orders</span></div>
-    <div class="stat" onclick="setFilter('Pending', this)"><strong id="cPending">0</strong><span>Pending</span></div>
-    <div class="stat" onclick="setFilter('Completed', this)"><strong id="cCompleted">0</strong><span>Completed</span></div>
-  </div>
-
-  <div class="mic-box">
-    <button id="micBtn" type="button" onclick="startVoice()">🎤</button>
-    <div id="transcript">Tap mic & speak naturally (e.g. "Ramesh 12 into 6" or "Suresh 500 rupees")</div>
-  </div>
-
-  <div id="latestBill"></div>
-  <div id="ordersList"></div>
-
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbxxfqQGSfGj7d08bt7ryXJTAFHUt5ZLylbfdpttXug4SdpqjBPtjfMLnYTITtBDzNhg/exec";
+    const STORE_KEY = "frameShopOrders";
     let allOrders = [];
     let currentFilter = "ALL";
 
-    function callApi(paramsObj) {
-      return new Promise((resolve, reject) => {
-        const cbName = "cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-        const script = document.createElement("script");
-        const timeout = setTimeout(() => {
-          cleanup();
-          reject(new Error("Request timed out — verify Apps Script New version is deployed"));
-        }, 12000);
+    function readOrders() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+      catch { return []; }
+    }
 
-        function cleanup() {
-          clearTimeout(timeout);
-          delete window[cbName];
-          if (script.parentNode) script.parentNode.removeChild(script);
-        }
+    function writeOrders(orders) {
+      localStorage.setItem(STORE_KEY, JSON.stringify(orders));
+    }
 
-        window[cbName] = (data) => {
-          cleanup();
-          resolve(data);
-        };
-
-        script.onerror = () => {
-          cleanup();
-          reject(new Error("Script load error — check internet connection"));
-        };
-
-        const params = new URLSearchParams({ ...paramsObj, callback: cbName });
-        script.src = `${API_URL}?${params.toString()}`;
-        document.body.appendChild(script);
-      });
+    // Stops names containing symbols from breaking the page
+    function esc(v) {
+      return String(v).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
     }
 
     function parseVoice(text) {
@@ -118,25 +51,27 @@
       };
     }
 
-    async function saveOrder(parsed) {
+    function saveOrder(parsed) {
       const out = document.getElementById("transcript");
       try {
-        const data = await callApi({
-          action: "create",
-          customerName: parsed.customerName,
-          phone: parsed.phone,
-          details: parsed.details,
-          totalAmount: String(parsed.totalAmount)
-        });
-        if (data.status === "ok") {
-          renderLatestBill(data.order);
-          loadOrders();
-          out.textContent = `Bill ${data.order.InvoiceNumber} created!`;
-        } else {
-          out.textContent = "Server error: " + JSON.stringify(data);
-        }
+        const orders = readOrders();
+        const num = orders.length ? Number(orders[0].OrderID.slice(4)) + 1 : 1;
+        const order = {
+          OrderID: "ORD-" + num,
+          InvoiceNumber: "INV-" + num,
+          OrderDate: new Date().toLocaleDateString("en-IN"),
+          CustomerName: parsed.customerName,
+          Phone: parsed.phone,
+          Details: parsed.details,
+          TotalAmount: parsed.totalAmount,
+          Status: "Pending"
+        };
+        writeOrders([order, ...orders]);
+        renderLatestBill(order);
+        loadOrders();
+        out.textContent = `Bill ${order.InvoiceNumber} created!`;
       } catch (err) {
-        out.textContent = err.message;
+        out.textContent = "Could not save: " + err.message;
       }
     }
 
@@ -159,10 +94,10 @@
         btn.classList.add("listening");
         out.textContent = "Listening... speak now";
 
-        rec.onresult = async (e) => {
+        rec.onresult = (e) => {
           const spoken = e.results[0][0].transcript;
           out.textContent = `Heard: "${spoken}" — Saving bill...`;
-          await saveOrder(parseVoice(spoken));
+          saveOrder(parseVoice(spoken));
         };
 
         rec.onerror = (e) => {
@@ -178,21 +113,24 @@
       }
     }
 
-    function toAttr(o) {
-      return JSON.stringify(o).replace(/&/g, "&amp;").replace(/'/g, "&#39;");
+    function buttons(o) {
+      return `
+        <button class="action pdf-btn" onclick="downloadPDF(findOrder('${o.OrderID}'))">PDF</button>
+        <button class="action wa-btn" onclick="shareWA(findOrder('${o.OrderID}'))">WhatsApp</button>`;
+    }
+
+    function findOrder(id) {
+      return allOrders.find(o => o.OrderID === id);
     }
 
     function renderLatestBill(o) {
       document.getElementById("latestBill").innerHTML = `
         <div class="bill-card" style="border: 1px solid #38bdf8;">
           <div class="row"><strong>${o.InvoiceNumber} (${o.OrderID})</strong><span>${o.OrderDate}</span></div>
-          <div class="row"><span>Customer:</span><strong>${o.CustomerName}</strong></div>
-          <div class="row"><span>Details:</span><span>${o.Details}</span></div>
+          <div class="row"><span>Customer:</span><strong>${esc(o.CustomerName)}</strong></div>
+          <div class="row"><span>Details:</span><span>${esc(o.Details)}</span></div>
           <div class="row"><span>Total Amount:</span><strong>₹${o.TotalAmount}</strong></div>
-          <div class="btns">
-            <button class="action pdf-btn" onclick='downloadPDF(${toAttr(o)})'>Download PDF</button>
-            <button class="action wa-btn" onclick='shareWA(${toAttr(o)})'>WhatsApp Bill</button>
-          </div>
+          <div class="btns">${buttons(o)}</div>
         </div>`;
     }
 
@@ -220,15 +158,9 @@
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
     }
 
-    async function markCompleted(orderId) {
-      const out = document.getElementById("transcript");
-      try {
-        const data = await callApi({ action: "complete", orderId });
-        if (data.status === "ok") loadOrders();
-        else out.textContent = "Server error: " + JSON.stringify(data);
-      } catch (err) {
-        out.textContent = err.message;
-      }
+    function markCompleted(orderId) {
+      writeOrders(readOrders().map(o => o.OrderID === orderId ? { ...o, Status: "Completed" } : o));
+      loadOrders();
     }
 
     function setFilter(f, el) {
@@ -242,31 +174,21 @@
       const filtered = currentFilter === "ALL" ? allOrders : allOrders.filter(o => o.Status === currentFilter);
       document.getElementById("ordersList").innerHTML = filtered.map(o => `
         <div class="order-item">
-          <div class="row"><strong>${o.OrderID} • ${o.CustomerName}</strong><span class="badge ${o.Status}">${o.Status}</span></div>
-          <div class="row"><span>${o.Details}</span><strong>₹${o.TotalAmount}</strong></div>
+          <div class="row"><strong>${o.OrderID} • ${esc(o.CustomerName)}</strong><span class="badge ${o.Status}">${o.Status}</span></div>
+          <div class="row"><span>${esc(o.Details)}</span><strong>₹${o.TotalAmount}</strong></div>
           <div class="btns">
-            <button class="action pdf-btn" onclick='downloadPDF(${toAttr(o)})'>PDF</button>
-            <button class="action wa-btn" onclick='shareWA(${toAttr(o)})'>WhatsApp</button>
+            ${buttons(o)}
             ${o.Status === "Pending" ? `<button class="action done-btn" onclick="markCompleted('${o.OrderID}')">Mark Completed</button>` : ""}
           </div>
         </div>`).join("");
     }
 
-    async function loadOrders() {
-      try {
-        const data = await callApi({ action: "list" });
-        if (data.status === "ok") {
-          allOrders = data.orders;
-          document.getElementById("cTotal").textContent = allOrders.length;
-          document.getElementById("cPending").textContent = allOrders.filter(o => o.Status === "Pending").length;
-          document.getElementById("cCompleted").textContent = allOrders.filter(o => o.Status === "Completed").length;
-          renderList();
-        } else {
-          document.getElementById("transcript").textContent = "Server error: " + JSON.stringify(data);
-        }
-      } catch (err) {
-        document.getElementById("transcript").textContent = err.message;
-      }
+    function loadOrders() {
+      allOrders = readOrders();
+      document.getElementById("cTotal").textContent = allOrders.length;
+      document.getElementById("cPending").textContent = allOrders.filter(o => o.Status === "Pending").length;
+      document.getElementById("cCompleted").textContent = allOrders.filter(o => o.Status === "Completed").length;
+      renderList();
     }
 
     loadOrders();
