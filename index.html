@@ -18,9 +18,9 @@
     #micBtn { width: 88px; height: 88px; border-radius: 50%; border: none; background: #ef4444; color: white; font-size: 2rem; cursor: pointer; box-shadow: 0 0 0 8px rgba(239,68,68,0.2); }
     #micBtn.listening { background: #22c55e; animation: pulse 1s infinite; }
     @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.07); } 100% { transform: scale(1); } }
-    #transcript { margin-top: 12px; font-size: 0.95rem; color: #cbd5e1; min-height: 24px; }
+    #transcript { margin-top: 12px; font-size: 0.95rem; color: #cbd5e1; min-height: 24px; word-break: break-word; }
     .bill-card, .order-item { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-    .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 0.9rem; }
+    .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 0.9rem; gap: 8px; }
     .btns { display: flex; gap: 8px; margin-top: 10px; }
     button.action { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
     .pdf-btn { background: #38bdf8; color: #0f172a; }
@@ -41,8 +41,8 @@
   </div>
 
   <div class="mic-box">
-    <button id="micBtn" onclick="startVoice()">🎤</button>
-    <div id="transcript">Tap mic & speak: "Ramesh Kumar, 12 frames each 6 rupees"</div>
+    <button id="micBtn" type="button" onclick="startVoice()">🎤</button>
+    <div id="transcript">Tap red mic & speak: "Ramesh Kumar, 12 frames each 6 rupees"</div>
   </div>
 
   <div id="latestBill"></div>
@@ -59,4 +59,167 @@
       const phone = phoneMatch ? phoneMatch[1] : "";
 
       const qtyMatch = clean.match(/(\d+)\s*(?:frames?|pieces?|pcs|nos?)/i);
-      const rateMatch = clean.match(/(?:each
+      const rateMatch = clean.match(/(?:each|@|rate|rs|rupees?)\s*(\d+)|(\d+)\s*(?:rupees?|rs|each)/i);
+
+      const qty = qtyMatch ? parseInt(qtyMatch[1], 10) : 1;
+      const rate = rateMatch ? parseInt(rateMatch[1] || rateMatch[2], 10) : 0;
+      const total = qty * rate;
+
+      let namePart = clean.split(/,|\d|phone|mobile|frames?|pieces?/i)[0].trim();
+      if (!namePart) namePart = "Walk-in Customer";
+      namePart = namePart.replace(/\b\w/g, c => c.toUpperCase());
+
+      return {
+        customerName: namePart,
+        phone,
+        details: `${clean} (${qty} x ₹${rate})`,
+        totalAmount: total
+      };
+    }
+
+    async function saveOrder(parsed) {
+      const out = document.getElementById("transcript");
+      try {
+        const params = new URLSearchParams({
+          action: "create",
+          customerName: parsed.customerName,
+          phone: parsed.phone,
+          details: parsed.details,
+          totalAmount: String(parsed.totalAmount)
+        });
+        const res = await fetch(`${API_URL}?${params.toString()}`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          renderLatestBill(data.order);
+          loadOrders();
+          out.textContent = `Bill ${data.order.InvoiceNumber} created!`;
+        } else {
+          out.textContent = "Server error: " + JSON.stringify(data);
+        }
+      } catch (err) {
+        out.textContent = "Network/Script error: " + err.message;
+      }
+    }
+
+    function startVoice() {
+      const out = document.getElementById("transcript");
+      const btn = document.getElementById("micBtn");
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      if (!SpeechRecognition) {
+        out.textContent = "Browser blocked Speech API. Open directly in Google Chrome.";
+        return;
+      }
+
+      try {
+        const rec = new SpeechRecognition();
+        rec.lang = "en-IN";
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+
+        btn.classList.add("listening");
+        out.textContent = "Listening... speak now";
+
+        rec.onresult = async (e) => {
+          const spoken = e.results[0][0].transcript;
+          out.textContent = `Heard: "${spoken}" — Saving bill...`;
+          await saveOrder(parseVoice(spoken));
+        };
+
+        rec.onerror = (e) => {
+          btn.classList.remove("listening");
+          out.textContent = `Mic error (${e.error}): Allow Microphone in Chrome site settings.`;
+        };
+
+        rec.onend = () => btn.classList.remove("listening");
+        rec.start();
+      } catch (err) {
+        btn.classList.remove("listening");
+        out.textContent = "Start error: " + err.message;
+      }
+    }
+
+    function renderLatestBill(o) {
+      document.getElementById("latestBill").innerHTML = `
+        <div class="bill-card" style="border: 1px solid #38bdf8;">
+          <div class="row"><strong>${o.InvoiceNumber} (${o.OrderID})</strong><span>${o.OrderDate}</span></div>
+          <div class="row"><span>Customer:</span><strong>${o.CustomerName}</strong></div>
+          <div class="row"><span>Details:</span><span>${o.Details}</span></div>
+          <div class="row"><span>Total Amount:</span><strong>₹${o.TotalAmount}</strong></div>
+          <div class="btns">
+            <button class="action pdf-btn" onclick='downloadPDF(${JSON.stringify(o)})'>Download PDF</button>
+            <button class="action wa-btn" onclick='shareWA(${JSON.stringify(o)})'>WhatsApp Bill</button>
+          </div>
+        </div>`;
+    }
+
+    function downloadPDF(o) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text("CUSTOM FRAME SHOP - INVOICE", 20, 20);
+      doc.setFontSize(11);
+      doc.text(`Invoice No: ${o.InvoiceNumber}   |   Order ID: ${o.OrderID}`, 20, 35);
+      doc.text(`Date: ${o.OrderDate}`, 20, 43);
+      doc.text(`Customer: ${o.CustomerName} ${o.Phone ? "(" + o.Phone + ")" : ""}`, 20, 51);
+      doc.line(20, 56, 190, 56);
+      doc.text(`Order Details: ${o.Details}`, 20, 66);
+      doc.setFontSize(13);
+      doc.text(`Total Bill: Rs. ${o.TotalAmount}`, 20, 80);
+      doc.setFontSize(10);
+      doc.text(`Status: ${o.Status} — Thank you for your business!`, 20, 95);
+      doc.save(`${o.InvoiceNumber}.pdf`);
+    }
+
+    function shareWA(o) {
+      const msg = `*Frame Shop Invoice*\nInvoice: *${o.InvoiceNumber}* (${o.OrderID})\nDate: ${o.OrderDate}\nCustomer: ${o.CustomerName}\nDetails: ${o.Details}\nTotal: *₹${o.TotalAmount}*\nStatus: ${o.Status}`;
+      const phone = o.Phone ? `91${o.Phone}` : "";
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    async function markCompleted(orderId) {
+      await fetch(`${API_URL}?action=complete&orderId=${orderId}`);
+      loadOrders();
+    }
+
+    function setFilter(f, el) {
+      currentFilter = f;
+      document.querySelectorAll(".stat").forEach(s => s.classList.remove("active"));
+      el.classList.add("active");
+      renderList();
+    }
+
+    function renderList() {
+      const filtered = currentFilter === "ALL" ? allOrders : allOrders.filter(o => o.Status === currentFilter);
+      document.getElementById("ordersList").innerHTML = filtered.map(o => `
+        <div class="order-item">
+          <div class="row"><strong>${o.OrderID} • ${o.CustomerName}</strong><span class="badge ${o.Status}">${o.Status}</span></div>
+          <div class="row"><span>${o.Details}</span><strong>₹${o.TotalAmount}</strong></div>
+          <div class="btns">
+            <button class="action pdf-btn" onclick='downloadPDF(${JSON.stringify(o)})'>PDF</button>
+            <button class="action wa-btn" onclick='shareWA(${JSON.stringify(o)})'>WhatsApp</button>
+            ${o.Status === "Pending" ? `<button class="action done-btn" onclick="markCompleted('${o.OrderID}')">Mark Completed</button>` : ""}
+          </div>
+        </div>`).join("");
+    }
+
+    async function loadOrders() {
+      try {
+        const res = await fetch(`${API_URL}?action=list`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          allOrders = data.orders;
+          document.getElementById("cTotal").textContent = allOrders.length;
+          document.getElementById("cPending").textContent = allOrders.filter(o => o.Status === "Pending").length;
+          document.getElementById("cCompleted").textContent = allOrders.filter(o => o.Status === "Completed").length;
+          renderList();
+        }
+      } catch (err) {
+        document.getElementById("transcript").textContent = "Load error: " + err.message;
+      }
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>
