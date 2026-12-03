@@ -132,6 +132,8 @@
           renderLatestBill(data.order);
           loadOrders();
           out.textContent = `Bill ${data.order.InvoiceNumber} created!`;
+        } else {
+          out.textContent = "Server error: " + JSON.stringify(data);
         }
       } catch (err) {
         out.textContent = err.message;
@@ -176,6 +178,10 @@
       }
     }
 
+    function toAttr(o) {
+      return JSON.stringify(o).replace(/&/g, "&amp;").replace(/'/g, "&#39;");
+    }
+
     function renderLatestBill(o) {
       document.getElementById("latestBill").innerHTML = `
         <div class="bill-card" style="border: 1px solid #38bdf8;">
@@ -184,8 +190,8 @@
           <div class="row"><span>Details:</span><span>${o.Details}</span></div>
           <div class="row"><span>Total Amount:</span><strong>₹${o.TotalAmount}</strong></div>
           <div class="btns">
-            <button class="action pdf-btn" onclick='downloadPDF(${JSON.stringify(o)})'>Download PDF</button>
-            <button class="action wa-btn" onclick='shareWA(${JSON.stringify(o)})'>WhatsApp Bill</button>
+            <button class="action pdf-btn" onclick='downloadPDF(${toAttr(o)})'>Download PDF</button>
+            <button class="action wa-btn" onclick='shareWA(${toAttr(o)})'>WhatsApp Bill</button>
           </div>
         </div>`;
     }
@@ -215,8 +221,14 @@
     }
 
     async function markCompleted(orderId) {
-      await callApi({ action: "complete", orderId });
-      loadOrders();
+      const out = document.getElementById("transcript");
+      try {
+        const data = await callApi({ action: "complete", orderId });
+        if (data.status === "ok") loadOrders();
+        else out.textContent = "Server error: " + JSON.stringify(data);
+      } catch (err) {
+        out.textContent = err.message;
+      }
     }
 
     function setFilter(f, el) {
@@ -233,8 +245,8 @@
           <div class="row"><strong>${o.OrderID} • ${o.CustomerName}</strong><span class="badge ${o.Status}">${o.Status}</span></div>
           <div class="row"><span>${o.Details}</span><strong>₹${o.TotalAmount}</strong></div>
           <div class="btns">
-            <button class="action pdf-btn" onclick='downloadPDF(${JSON.stringify(o)})'>PDF</button>
-            <button class="action wa-btn" onclick='shareWA(${JSON.stringify(o)})'>WhatsApp</button>
+            <button class="action pdf-btn" onclick='downloadPDF(${toAttr(o)})'>PDF</button>
+            <button class="action wa-btn" onclick='shareWA(${toAttr(o)})'>WhatsApp</button>
             ${o.Status === "Pending" ? `<button class="action done-btn" onclick="markCompleted('${o.OrderID}')">Mark Completed</button>` : ""}
           </div>
         </div>`).join("");
@@ -249,6 +261,8 @@
           document.getElementById("cPending").textContent = allOrders.filter(o => o.Status === "Pending").length;
           document.getElementById("cCompleted").textContent = allOrders.filter(o => o.Status === "Completed").length;
           renderList();
+        } else {
+          document.getElementById("transcript").textContent = "Server error: " + JSON.stringify(data);
         }
       } catch (err) {
         document.getElementById("transcript").textContent = err.message;
