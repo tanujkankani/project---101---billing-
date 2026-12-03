@@ -42,7 +42,7 @@
 
   <div class="mic-box">
     <button id="micBtn" type="button" onclick="startVoice()">🎤</button>
-    <div id="transcript">Tap red mic & speak: "Ramesh Kumar, 12 frames each 6 rupees"</div>
+    <div id="transcript">Tap mic & speak naturally (e.g. "Ramesh 12 into 6" or "Suresh 500 rupees")</div>
   </div>
 
   <div id="latestBill"></div>
@@ -57,38 +57,52 @@
       const clean = text.trim();
       const phoneMatch = clean.match(/(\d{10})/);
       const phone = phoneMatch ? phoneMatch[1] : "";
+      const withoutPhone = clean.replace(/\d{10}/g, "").trim();
 
-      const qtyMatch = clean.match(/(\d+)\s*(?:frames?|pieces?|pcs|nos?)/i);
-      const rateMatch = clean.match(/(?:each|@|rate|rs|rupees?)\s*(\d+)|(\d+)\s*(?:rupees?|rs|each)/i);
+      let total = 0;
+      const multMatch = withoutPhone.match(/(\d+)\s*(?:x|\*|into|frames?|pieces?|pcs|nos?)\s*(?:each|@|rate|rs|rupees?|rupaye)?\s*(\d+)/i);
+      if (multMatch) {
+        total = parseInt(multMatch[1], 10) * parseInt(multMatch[2], 10);
+      } else {
+        const nums = withoutPhone.match(/\d+/g);
+        if (nums && nums.length >= 2) {
+          total = parseInt(nums[nums.length - 2], 10) * parseInt(nums[nums.length - 1], 10);
+        } else if (nums && nums.length === 1) {
+          total = parseInt(nums[0], 10);
+        }
+      }
 
-      const qty = qtyMatch ? parseInt(qtyMatch[1], 10) : 1;
-      const rate = rateMatch ? parseInt(rateMatch[1] || rateMatch[2], 10) : 0;
-      const total = qty * rate;
-
-      let namePart = clean.split(/,|\d|phone|mobile|frames?|pieces?/i)[0].trim();
-      if (!namePart) namePart = "Walk-in Customer";
+      let namePart = withoutPhone.split(/,|\d|phone|mobile|frames?|pieces?|for/i)[0].trim();
+      if (!namePart) {
+        const forMatch = withoutPhone.match(/for\s+([a-zA-Z\s]+)/i);
+        namePart = forMatch ? forMatch[1].trim() : "Walk-in Customer";
+      }
       namePart = namePart.replace(/\b\w/g, c => c.toUpperCase());
 
       return {
         customerName: namePart,
         phone,
-        details: `${clean} (${qty} x ₹${rate})`,
+        details: clean,
         totalAmount: total
       };
+    }
+
+    async function callApi(paramsObj) {
+      const url = `${API_URL}?${new URLSearchParams(paramsObj).toString()}`;
+      const res = await fetch(url, { method: "GET", redirect: "follow", credentials: "omit" });
+      return await res.json();
     }
 
     async function saveOrder(parsed) {
       const out = document.getElementById("transcript");
       try {
-        const params = new URLSearchParams({
+        const data = await callApi({
           action: "create",
           customerName: parsed.customerName,
           phone: parsed.phone,
           details: parsed.details,
           totalAmount: String(parsed.totalAmount)
         });
-        const res = await fetch(`${API_URL}?${params.toString()}`);
-        const data = await res.json();
         if (data.status === "ok") {
           renderLatestBill(data.order);
           loadOrders();
@@ -97,7 +111,7 @@
           out.textContent = "Server error: " + JSON.stringify(data);
         }
       } catch (err) {
-        out.textContent = "Network/Script error: " + err.message;
+        out.textContent = "Fetch blocked (" + err.message + "). Check mobile data/Wi-Fi or open in Incognito Chrome.";
       }
     }
 
@@ -178,7 +192,7 @@
     }
 
     async function markCompleted(orderId) {
-      await fetch(`${API_URL}?action=complete&orderId=${orderId}`);
+      await callApi({ action: "complete", orderId });
       loadOrders();
     }
 
@@ -205,8 +219,7 @@
 
     async function loadOrders() {
       try {
-        const res = await fetch(`${API_URL}?action=list`);
-        const data = await res.json();
+        const data = await callApi({ action: "list" });
         if (data.status === "ok") {
           allOrders = data.orders;
           document.getElementById("cTotal").textContent = allOrders.length;
@@ -223,3 +236,4 @@
   </script>
 </body>
 </html>
+    
