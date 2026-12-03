@@ -1,197 +1,529 @@
-  <script>
-    const STORE_KEY = "frameShopOrders";
-    let allOrders = [];
-    let currentFilter = "ALL";
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>BolBill | Voice Shop Billing</title>
+<style>
+:root{--bg:#f4f6fa;--panel:#fff;--ink:#172033;--muted:#718096;--line:#e7ebf2;--brand:#3659e3;--brand2:#2445c5;--green:#12845b;--amber:#a96308;--red:#c33d48;--shadow:0 10px 30px rgba(22,34,60,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 15px;font-weight:650}
+.app{max-width:1180px;margin:auto;padding:20px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.brand{display:flex;align-items:center;gap:12px}.logo{height:42px;width:42px;border-radius:14px;background:#17233b;color:#fff;display:grid;place-items:center;font-size:21px}.brand h1{font-size:19px;margin:0}.brand p{font-size:12px;color:var(--muted);margin:2px 0 0}.top-actions{display:flex;gap:8px;align-items:center}.pill{font-size:12px;color:var(--green);background:#e8f7f0;padding:7px 10px;border-radius:30px;font-weight:700}
+.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:18px}.tab{background:#e9edf5;color:#58647a;white-space:nowrap}.tab.active{background:#17233b;color:#fff}
+.view{display:none}.view.active{display:block}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.stat,.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}.stat{padding:18px}.stat span{color:var(--muted);font-size:13px}.stat strong{display:block;font-size:27px;margin-top:7px}.card{padding:20px;margin-bottom:16px}.card h2{font-size:17px;margin:0 0 15px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.section-head h2{margin:0}
+.btn-primary{background:var(--brand);color:#fff}.btn-primary:hover{background:var(--brand2)}.btn-light{background:#eef1f7;color:#34415b}.btn-danger{background:#fff0f0;color:var(--red)}.btn-green{background:#e7f7f0;color:var(--green)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.field label{font-size:12px;font-weight:700;color:#59657b}.field input,.field select,.field textarea{width:100%;border:1px solid #dce2ec;border-radius:11px;padding:11px 12px;background:#fff;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px #3659e31a}
+.voice{background:linear-gradient(135deg,#17233b,#263e70);color:#fff;border-radius:18px;padding:22px;display:flex;align-items:center;justify-content:space-between;gap:15px}.voice h2{margin:0 0 5px;font-size:19px}.voice p{margin:0;color:#c8d3e8;font-size:13px}.mic{background:#fff;color:#24385f;border-radius:50%;width:64px;height:64px;font-size:26px;flex:none}.mic.listening{background:#ffd9dc;color:#b42332;animation:pulse 1.2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 12px #ffffff25}}
+.transcript{margin-top:12px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:12px;color:#334155;font-size:13px;min-height:42px;line-height:1.5}
+.items{width:100%;border-collapse:collapse;font-size:13px}.items th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;padding:9px 6px;border-bottom:1px solid var(--line)}.items td{padding:9px 6px;border-bottom:1px solid var(--line)}.items input{width:100%;min-width:54px;padding:8px;border:1px solid var(--line);border-radius:8px}.items .remove{padding:6px 9px;background:#fff0f0;color:var(--red)}
+.total-line{display:flex;justify-content:space-between;padding:8px 0;color:#59657b}.total-line.grand{font-size:20px;color:var(--ink);font-weight:800;border-top:1px solid var(--line);margin-top:7px;padding-top:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.order{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}.order-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.order-name{font-weight:750}.meta{color:var(--muted);font-size:12px;margin-top:4px}.badge{font-size:11px;font-weight:750;padding:5px 8px;border-radius:20px}.badge.Pending{background:#fff4df;color:var(--amber)}.badge.Completed{background:#e7f7f0;color:var(--green)}
+.empty{text-align:center;color:var(--muted);padding:28px}.hidden{display:none!important}.hint{font-size:12px;color:var(--muted)}.notice{padding:12px;border-radius:12px;background:#fff8e8;color:#80530d;font-size:13px;margin-bottom:14px}
+.modal{position:fixed;inset:0;background:#10182788;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}.modal.open{display:flex}.modal-box{width:min(620px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:20px;padding:20px}.modal-head{display:flex;justify-content:space-between;align-items:center}.modal-head h2{margin:0}.close{background:#eef1f7}
+@media(max-width:720px){.app{padding:13px}.grid{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}.two{grid-template-columns:1fr}.card{padding:15px}.voice{padding:17px}.items{font-size:11px}.items th{font-size:9px}.items input{min-width:45px;padding:7px 4px}.top{align-items:flex-start}.pill{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+ <div class="brand"><div class="logo">🎙</div><div><h1 id="headerShopTitle">BolBill</h1><p id="voiceModeSubtitle">Hinglish Voice Billing</p></div></div>
+ <div class="top-actions"><span class="pill" id="engineBadge">● Hinglish Mode</span><button class="btn-light" onclick="showSettings()">Settings</button></div>
+</header>
+<nav class="tabs">
+ <button class="tab active" data-view="dashboard">Dashboard</button>
+ <button class="tab" data-view="billing">Create bill</button>
+ <button class="tab" data-view="orders">Orders</button>
+</nav>
 
-    function readOrders() {
-      try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
-      catch { return []; }
+<section id="dashboard" class="view active">
+ <div class="grid">
+  <div class="stat"><span>Total orders</span><strong id="statTotal">0</strong></div>
+  <div class="stat"><span>Pending orders</span><strong id="statPending">0</strong></div>
+  <div class="stat"><span>Completed orders</span><strong id="statCompleted">0</strong></div>
+ </div>
+ <div class="card" style="margin-top:16px">
+  <div class="section-head"><h2>Quick billing</h2><button class="btn-primary" onclick="go('billing')">+ New bill</button></div>
+  <div class="voice">
+   <div><h2>Boliye (Speak Order)</h2><p>Hindi ya English mein bolein: “12 by 18 ke 4 frame, 250 rate, naam Rajesh”</p></div>
+   <button class="mic" id="micBtn" onclick="toggleVoice()" aria-label="Start voice billing">🎙</button>
+  </div>
+  <div id="voiceStatus" class="transcript">Mic dabayein aur bolein. Bolne ke baad dubara dabayein.</div>
+  <div class="actions" style="margin-top:12px"><button class="btn-light" onclick="go('billing')">Open manual billing</button></div>
+ </div>
+ <div class="card"><div class="section-head"><h2>Recent orders</h2><button class="btn-light" onclick="go('orders')">View all</button></div><div id="recentOrders"></div></div>
+</section>
+
+<section id="billing" class="view">
+ <div class="card">
+  <div class="section-head"><h2>Create a bill</h2><button class="btn-light" id="billingMicBtn" onclick="toggleVoice()">🎙 Speak / Voice fill</button></div>
+  <div id="billingVoiceBanner" class="transcript hidden" style="margin-bottom:14px"></div>
+  <div class="two">
+   <div class="field"><label>Customer name</label><input id="customerName" placeholder="Customer name"></div>
+   <div class="field"><label>Phone number</label><input id="customerPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div>
+  </div>
+  <div class="two">
+   <div class="field"><label>Order date</label><input id="orderDate" type="date"></div>
+   <div class="field"><label>Delivery date (optional)</label><input id="deliveryDate" type="date"></div>
+  </div>
+  <div class="section-head"><h2>Frame items</h2><button class="btn-light" onclick="addItem()">+ Add item</button></div>
+  <div style="overflow-x:auto"><table class="items"><thead><tr><th>Width</th><th>Height</th><th>Qty</th><th>Rate ₹</th><th>Total ₹</th><th></th></tr></thead><tbody id="itemRows"></tbody></table></div>
+  <div class="actions" style="margin-top:12px"><button class="btn-light" onclick="addItem()">+ Add another item</button></div>
+  <div style="max-width:340px;margin:16px 0 0 auto">
+   <div class="field"><label>Amount paid (₹)</label><input id="amountPaid" type="number" min="0" step="0.01" value="0" oninput="updateTotals()"></div>
+   <div class="field"><label>Notes (optional)</label><input id="notes" placeholder="Any extra details"></div>
+   <div class="total-line"><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+   <div class="total-line"><span>Amount paid</span><strong id="paidLabel">₹0.00</strong></div>
+   <div class="total-line grand"><span>Balance due</span><strong id="balance">₹0.00</strong></div>
+  </div>
+  <div class="actions" style="margin-top:18px"><button class="btn-primary" onclick="saveBill()">Review & save bill</button><button class="btn-light" onclick="resetBill()">Clear form</button></div>
+ </div>
+</section>
+
+<section id="orders" class="view">
+ <div class="card">
+  <div class="section-head"><h2>Order history</h2><button class="btn-primary" onclick="go('billing')">+ New bill</button></div>
+  <div class="field"><label>Search orders</label><input id="orderSearch" placeholder="Search customer or invoice number" oninput="renderOrders()"></div>
+  <div class="actions"><button class="btn-light" onclick="setOrderFilter('ALL')">All</button><button class="btn-light" onclick="setOrderFilter('Pending')">Pending</button><button class="btn-light" onclick="setOrderFilter('Completed')">Completed</button></div>
+  <div id="ordersList"></div>
+ </div>
+</section>
+</div>
+
+<div class="modal" id="reviewModal"><div class="modal-box">
+ <div class="modal-head"><h2>Confirm this bill</h2><button class="close" onclick="closeReview()">✕</button></div>
+ <div id="reviewContent"></div>
+ <div class="actions" style="margin-top:18px"><button class="btn-primary" onclick="confirmBill()">Confirm bill</button><button class="btn-light" onclick="closeReview()">Go back and edit</button></div>
+</div></div>
+
+<div class="modal" id="settingsModal"><div class="modal-box">
+ <div class="modal-head"><h2>Shop & Voice Settings</h2><button class="close" onclick="hideSettings()">✕</button></div>
+ <div class="field"><label>Shop display name (Printed on bill)</label><input id="shopName" placeholder="e.g. Kankani Photo Frames"></div>
+ <div class="field">
+  <label>Free Gemini API Key (Optional — For 100% accurate Hindi+English voice)</label>
+  <input id="geminiKey" type="password" placeholder="AIzaSy... (Leave blank for built-in browser voice)">
+  <span class="hint">Get a free key at aistudio.google.com. When added, Gemini listens to your father's exact voice and understands Hindi, English, and mixed numbers effortlessly.</span>
+ </div>
+ <div class="actions"><button class="btn-primary" onclick="saveSettings()">Save settings</button><button class="btn-light" onclick="exportBackup()">Export orders backup</button><button class="btn-danger" onclick="hideSettings()">Close</button></div>
+</div></div>
+
+<div class="modal" id="invoiceModal"><div class="modal-box">
+ <div class="modal-head"><h2>Invoice ready</h2><button class="close" onclick="closeInvoice()">✕</button></div>
+ <p class="hint">Download the invoice image or share it directly via WhatsApp.</p>
+ <img id="invoicePreview" alt="Invoice preview" style="width:100%;border:1px solid #d1d5db;border-radius:12px">
+ <div class="actions" style="margin-top:14px"><button class="btn-primary" onclick="downloadInvoice()">Download PNG</button><button class="btn-light" onclick="shareInvoice()">Share invoice</button><button class="btn-light" onclick="closeInvoice()">Done</button></div>
+</div></div>
+
+<script>
+const KEY='bolbill_orders_v1', SETTINGS='bolbill_settings_v1';
+let orders=[], rows=[], draft=null, activeInvoice=null, recognition=null, mediaRecorder=null, audioChunks=[], listening=false, orderFilter='ALL';
+const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const today=()=>new Date().toISOString().slice(0,10);
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function getSettings(){try{return JSON.parse(localStorage.getItem(SETTINGS)||'{}');}catch(e){return {};}}
+function applyShopBranding(){
+ const s=getSettings();
+ if(s.shopName)document.getElementById('headerShopTitle').textContent=s.shopName;
+ const badge=document.getElementById('engineBadge');
+ if(s.geminiKey){
+  badge.textContent='● AI Voice Ready';
+  document.getElementById('voiceModeSubtitle').textContent='Gemini AI Hindi + English Billing';
+ }else{
+  badge.textContent='● Hinglish Mode';
+  document.getElementById('voiceModeSubtitle').textContent='Voice shop billing';
+ }
+}
+function read(){try{orders=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(orders))orders=[];}catch(e){orders=[];}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(orders));}
+function go(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===id));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===id));if(id==='orders')renderOrders();window.scrollTo({top:0,behavior:'smooth'});}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>go(t.dataset.view)));
+function addItem(item={width:'',height:'',qty:1,rate:''}){rows.push({...item});renderRows();}
+function renderRows(){const body=document.getElementById('itemRows');body.innerHTML=rows.map((r,i)=>`<tr>
+<td><input aria-label="Width" type="number" min="0.1" step="any" value="${safe(r.width)}" onchange="changeItem(${i},'width',this.value)" placeholder="W"></td>
+<td><input aria-label="Height" type="number" min="0.1" step="any" value="${safe(r.height)}" onchange="changeItem(${i},'height',this.value)" placeholder="H"></td>
+<td><input aria-label="Quantity" type="number" min="1" step="1" value="${safe(r.qty)}" onchange="changeItem(${i},'qty',this.value)"></td>
+<td><input aria-label="Rate" type="number" min="0" step="0.01" value="${safe(r.rate)}" onchange="changeItem(${i},'rate',this.value)" placeholder="₹"></td>
+<td id="rowtotal${i}">${money((Number(r.qty)||0)*(Number(r.rate)||0))}</td><td><button class="remove" onclick="removeItem(${i})">×</button></td></tr>`).join('');updateTotals();}
+function changeItem(i,k,v){rows[i][k]=v;updateTotals();}
+function removeItem(i){rows.splice(i,1);renderRows();}
+function sum(){return rows.reduce((s,r)=>s+(Number(r.qty)||0)*(Number(r.rate)||0),0);}
+function updateTotals(){rows.forEach((r,i)=>{const el=document.getElementById('rowtotal'+i);if(el)el.textContent=money((Number(r.qty)||0)*(Number(r.rate)||0));});const total=sum(),paid=Number(document.getElementById('amountPaid').value)||0;document.getElementById('subtotal').textContent=money(total);document.getElementById('paidLabel').textContent=money(paid);document.getElementById('balance').textContent=money(total-paid);}
+function resetBill(){if(!confirm('Clear the current bill?'))return;resetFormAfterSave();}
+function collectDraft(){const name=document.getElementById('customerName').value.trim()||'Walk-in Customer';const phone=document.getElementById('customerPhone').value.replace(/\D/g,'');const items=rows.map(r=>({width:Number(r.width),height:Number(r.height),qty:Number(r.qty),rate:Number(r.rate),total:Number(r.qty)*Number(r.rate)}));if(!items.length||items.some(x=>!(x.width>0&&x.height>0&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.rate)&&x.rate>=0)))throw Error('Check every item: width and height must be positive, quantity a positive whole number, and rate zero or more.');if(phone&&phone.length!==10)throw Error('Enter a valid 10-digit phone number.');const total=items.reduce((s,x)=>s+x.total,0),paid=Number(document.getElementById('amountPaid').value);if(!Number.isFinite(paid)||paid<0||paid>total)throw Error('Amount paid must be between zero and the grand total.');return {customerName:name,phone,items,total,paid,balance:total-paid,orderDate:document.getElementById('orderDate').value||today(),deliveryDate:document.getElementById('deliveryDate').value,notes:document.getElementById('notes').value.trim()};}
+function saveBill(){try{draft=collectDraft();document.getElementById('reviewContent').innerHTML=`<p><b>${safe(draft.customerName)}</b> · ${safe(draft.phone||'No phone')}</p><table class="items"><tr><th>Size</th><th>Qty</th><th>Rate</th><th>Total</th></tr>${draft.items.map(x=>`<tr><td>${x.width} × ${x.height}</td><td>${x.qty}</td><td>${money(x.rate)}</td><td>${money(x.total)}</td></tr>`).join('')}</table><p class="total-line grand"><span>Grand total</span><b>${money(draft.total)}</b></p><p class="total-line"><span>Paid</span><b>${money(draft.paid)}</b></p><p class="total-line"><span>Balance</span><b>${money(draft.balance)}</b></p>`;document.getElementById('reviewModal').classList.add('open');}catch(e){alert(e.message);}}
+function closeReview(){document.getElementById('reviewModal').classList.remove('open');}
+function nextInvoice(){return 'INV-'+Date.now().toString().slice(-8)+'-'+Math.floor(Math.random()*90+10);}
+function confirmBill(){if(!draft)return;const order={id:crypto.randomUUID?crypto.randomUUID():'id-'+Date.now(),invoice:nextInvoice(),...draft,status:'Pending',createdAt:new Date().toISOString()};orders.unshift(order);try{persist();}catch(e){alert('Could not save this order. Check browser storage. '+e.message);return;}closeReview();resetFormAfterSave();renderAll();showInvoice(order);}
+function resetFormAfterSave(){document.getElementById('customerName').value='';document.getElementById('customerPhone').value='';document.getElementById('deliveryDate').value='';document.getElementById('amountPaid').value='0';document.getElementById('notes').value='';document.getElementById('orderDate').value=today();document.getElementById('billingVoiceBanner').classList.add('hidden');rows=[];addItem();}
+function renderAll(){document.getElementById('statTotal').textContent=orders.length;document.getElementById('statPending').textContent=orders.filter(o=>o.status==='Pending').length;document.getElementById('statCompleted').textContent=orders.filter(o=>o.status==='Completed').length;document.getElementById('recentOrders').innerHTML=orders.slice(0,4).map(orderHTML).join('')||'<div class="empty">No bills yet. Create your first bill.</div>';renderOrders();}
+function orderHTML(o){return `<div class="order"><div class="order-top"><div><div class="order-name">${safe(o.customerName)} · ${safe(o.invoice)}</div><div class="meta">${safe(o.orderDate)} · ${o.items.length} item(s)</div></div><span class="badge ${o.status}">${o.status}</span></div><div class="order-top" style="margin-top:10px"><strong>${money(o.total)}</strong><span class="hint">Balance: ${money(o.balance)}</span></div><div class="actions" style="margin-top:10px"><button class="btn-light" onclick="showInvoiceById('${o.id}')">Invoice</button><button class="btn-light" onclick="shareOrder('${o.id}')">WhatsApp</button>${o.status==='Pending'?`<button class="btn-green" onclick="completeOrder('${o.id}')">Mark completed</button>`:''}</div></div>`;}
+function renderOrders(){const q=(document.getElementById('orderSearch')?.value||'').toLowerCase();const list=orders.filter(o=>(orderFilter==='ALL'||o.status===orderFilter)&&(`${o.customerName} ${o.invoice} ${o.phone}`.toLowerCase().includes(q)));document.getElementById('ordersList').innerHTML=list.map(orderHTML).join('')||'<div class="empty">No matching orders.</div>';}
+function setOrderFilter(f){orderFilter=f;renderOrders();}
+function completeOrder(id){const o=orders.find(x=>x.id===id);if(!o)return;o.status='Completed';persist();renderAll();}
+function showInvoiceById(id){const o=orders.find(x=>x.id===id);if(o)showInvoice(o);}
+
+/* CLEAN MONOCHROME INVOICE (NO BLUE HEADER) */
+function invoiceCanvas(o){
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ const W=900,pad=64,rowH=58,headerH=250,tableH=70+o.items.length*rowH,footerH=310;
+ canvas.width=W;canvas.height=headerH+tableH+footerH;
+
+ ctx.fillStyle='#ffffff';
+ ctx.fillRect(0,0,W,canvas.height);
+
+ ctx.strokeStyle='#111827';
+ ctx.lineWidth=3;
+ roundRect(ctx,24,24,W-48,canvas.height-48,16,false,true);
+
+ const shopTitle=(getSettings().shopName||'ESTIMATE / BILL').toUpperCase();
+ ctx.fillStyle='#111827';
+ ctx.font='bold 34px Arial';
+ ctx.fillText(shopTitle,pad,90);
+
+ ctx.fillStyle='#4b5563';
+ ctx.font='19px Arial';
+ ctx.fillText('Thank you for shopping with us!',pad,124);
+
+ ctx.strokeStyle='#111827';
+ ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(pad,148);ctx.lineTo(W-pad,148);ctx.stroke();
+
+ ctx.fillStyle='#111827';
+ ctx.font='bold 22px Arial';
+ ctx.fillText(o.invoice,pad,186);
+ ctx.font='19px Arial';
+ ctx.fillStyle='#374151';
+ ctx.fillText('Date: '+o.orderDate,pad,220);
+ ctx.fillText('Customer: '+o.customerName,pad+360,220);
+
+ let y=headerH+25;
+ ctx.fillStyle='#4b5563';
+ ctx.font='bold 16px Arial';
+ ctx.fillText('FRAME SIZE',pad,y);
+ ctx.fillText('QTY',420,y);
+ ctx.fillText('RATE',530,y);
+ ctx.fillText('AMOUNT',690,y);
+ y+=24;
+ ctx.strokeStyle='#9ca3af';
+ ctx.lineWidth=1.5;
+ ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-pad,y);ctx.stroke();
+
+ o.items.forEach(it=>{
+  y+=42;
+  ctx.fillStyle='#111827';
+  ctx.font='20px Arial';
+  ctx.fillText(`${it.width} × ${it.height}`,pad,y);
+  ctx.fillText(String(it.qty),420,y);
+  ctx.fillText('Rs. '+Number(it.rate).toFixed(2),530,y);
+  ctx.font='bold 20px Arial';
+  ctx.fillText('Rs. '+Number(it.total).toFixed(2),690,y);
+  ctx.strokeStyle='#e5e7eb';
+  ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(pad,y+17);ctx.lineTo(W-pad,y+17);ctx.stroke();
+ });
+
+ y+=75;
+ ctx.strokeStyle='#111827';
+ ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(pad,y-35);ctx.lineTo(W-pad,y-35);ctx.stroke();
+
+ ctx.fillStyle='#374151';
+ ctx.font='bold 20px Arial';
+ ctx.fillText('GRAND TOTAL',pad,y);
+ ctx.fillStyle='#111827';
+ ctx.font='bold 34px Arial';
+ ctx.fillText('Rs. '+o.total.toFixed(2),660,y);
+
+ y+=52;
+ ctx.fillStyle='#374151';
+ ctx.font='20px Arial';
+ ctx.fillText('Amount paid: Rs. '+o.paid.toFixed(2),pad,y);
+ y+=36;
+ ctx.fillText('Balance due: Rs. '+o.balance.toFixed(2),pad,y);
+ if(o.deliveryDate){y+=36;ctx.fillText('Delivery date: '+o.deliveryDate,pad,y);}
+ if(o.phone){y+=36;ctx.fillText('Phone: '+o.phone,pad,y);}
+ if(o.notes){y+=36;ctx.fillText('Note: '+o.notes.slice(0,75),pad,y);}
+
+ ctx.fillStyle='#6b7280';
+ ctx.font='18px Arial';
+ ctx.textAlign='center';
+ ctx.fillText('We appreciate your business!',W/2,canvas.height-55);
+ ctx.textAlign='left';
+ return canvas;
+}
+
+function roundRect(ctx,x,y,w,h,r,fill,stroke){
+ ctx.beginPath();
+ ctx.roundRect(x,y,w,h,r);
+ if(fill)ctx.fill();
+ if(stroke)ctx.stroke();
+}
+
+function showInvoice(o){activeInvoice=o;const c=invoiceCanvas(o);document.getElementById('invoicePreview').src=c.toDataURL('image/png');document.getElementById('invoiceModal').classList.add('open');}
+function closeInvoice(){document.getElementById('invoiceModal').classList.remove('open');}
+function downloadInvoice(){if(!activeInvoice)return;invoiceCanvas(activeInvoice).toBlob(blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=activeInvoice.invoice+'.png';a.click();URL.revokeObjectURL(a.href);});}
+async function shareInvoice(){if(!activeInvoice)return;const c=invoiceCanvas(activeInvoice);c.toBlob(async blob=>{const file=new File([blob],activeInvoice.invoice+'.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:activeInvoice.invoice,text:'Thank you for shopping!'});}catch(e){}}else{downloadInvoice();alert('Your browser cannot share image files directly. The invoice PNG has been downloaded; attach it in WhatsApp.');}},'image/png');}
+function shareOrder(id){const o=orders.find(x=>x.id===id);if(!o)return;const msg=`*${getSettings().shopName||'Order Receipt'}*\nInvoice: ${o.invoice}\nCustomer: ${o.customerName}\n${o.items.map(x=>`${x.width}x${x.height} · ${x.qty} × ${money(x.rate)} = ${money(x.total)}`).join('\n')}\nTotal: *${money(o.total)}*\nPaid: ${money(o.paid)}\nBalance: *${money(o.balance)}*`;const phone=o.phone?'91'+o.phone:'';window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,'_blank');}
+
+/* DUAL VOICE ENGINE: 1) GEMINI AUDIO (IF KEY SET) OR 2) BILINGUAL PHONETIC PARSER */
+function setVoiceMessage(msg){
+ document.getElementById('voiceStatus').textContent=msg;
+ const banner=document.getElementById('billingVoiceBanner');
+ banner.textContent=msg;
+ banner.classList.remove('hidden');
+}
+
+function setMicUI(active){
+ listening=active;
+ document.getElementById('micBtn').classList.toggle('listening',active);
+ document.getElementById('billingMicBtn').textContent=active?'🛑 Stop & Fill':'🎙 Speak / Voice fill';
+}
+
+function toggleVoice(){
+ const key=getSettings().geminiKey;
+ if(key){
+  toggleGeminiVoice(key);
+ }else{
+  toggleBrowserVoice();
+ }
+}
+
+/* ENGINE A: GEMINI AI AUDIO (100% HINGLISH + HINDI + NUMBERS) */
+async function toggleGeminiVoice(apiKey){
+ if(listening && mediaRecorder){
+  mediaRecorder.stop();
+  return;
+ }
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  audioChunks=[];
+  mediaRecorder=new MediaRecorder(stream);
+  mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data);};
+  mediaRecorder.onstop=async ()=>{
+   stream.getTracks().forEach(t=>t.stop());
+   setMicUI(false);
+   setVoiceMessage('AI samajh raha hai (Processing Hinglish voice)...');
+   const blob=new Blob(audioChunks,{type:mediaRecorder.mimeType||'audio/webm'});
+   const reader=new FileReader();
+   reader.onloadend=async ()=>{
+    const base64=reader.result.split(',')[1];
+    try{
+     const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+       contents:[{parts:[
+        {text:`You are a billing assistant for an Indian photo frame shop. Listen to the shopkeeper speaking in Hindi, English, or mixed Hinglish. Extract the order details into strict JSON ONLY (no markdown, no backticks): {"customerName":"","phone":"","paid":0,"notes":"","items":[{"width":0,"height":0,"qty":1,"rate":0}]}. Convert all Hindi/English spoken numbers into digits. If a field is not mentioned, leave string empty or 0.`},
+        {inlineData:{mimeType:blob.type||'audio/webm',data:base64}}
+       ]}]
+      })
+     });
+     const data=await res.json();
+     if(data.error)throw new Error(data.error.message);
+     const raw=data.candidates?.[0]?.content?.parts?.[0]?.text||'';
+     const cleanJson=raw.replace(/```json|```/g,'').trim();
+     const parsed=JSON.parse(cleanJson);
+     applyStructuredOrder(parsed,'AI Voice');
+    }catch(err){
+     setVoiceMessage('AI Voice Error: '+err.message);
     }
+   };
+   reader.readAsDataURL(blob);
+  };
+  mediaRecorder.start();
+  setMicUI(true);
+  setVoiceMessage('Listening (AI Mode)… Hindi ya English mein poora order bolein, phir Stop dabayein.');
+ }catch(err){
+  setMicUI(false);
+  setVoiceMessage('Mic access blocked: '+err.message);
+ }
+}
 
-    function writeOrders(orders) {
-      localStorage.setItem(STORE_KEY, JSON.stringify(orders));
-    }
+function applyStructuredOrder(data,sourceLabel){
+ go('billing');
+ if(data.customerName)document.getElementById('customerName').value=data.customerName;
+ if(data.phone)document.getElementById('customerPhone').value=String(data.phone).replace(/\D/g,'').slice(-10);
+ if(data.paid>0)document.getElementById('amountPaid').value=data.paid;
+ if(data.notes)document.getElementById('notes').value=data.notes;
+ if(Array.isArray(data.items)&&data.items.length){
+  rows=data.items.map(it=>({width:it.width||'',height:it.height||'',qty:it.qty||1,rate:it.rate||''}));
+  renderRows();
+  setVoiceMessage(`${sourceLabel}: ${rows.length} item(s) filled. Check & save!`);
+ }else{
+  setVoiceMessage(`${sourceLabel}: Could not find frame size/rate. Please enter manually.`);
+ }
+}
 
-    // Stops names containing symbols from breaking the page
-    function esc(v) {
-      return String(v).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-    }
+/* ENGINE B: UPGRADED MULTI-ALTERNATIVE HINGLISH & PHONETIC PARSER (ZERO API KEY) */
+function normalizeHinglish(raw){
+ // 1. Devanagari digits -> ASCII
+ let s=raw.replace(/[०-९]/g,d=>'0123456789'['०१२३४५६७८९'.indexOf(d)]);
+ s=' '+s.toLowerCase()+' ';
 
-    function parseVoice(text) {
-      const clean = text.trim();
-      const phoneMatch = clean.match(/(\d{10})/);
-      const phone = phoneMatch ? phoneMatch[1] : "";
-      const withoutPhone = clean.replace(/\d{10}/g, "").trim();
+ // 2. Phonetic English mishearings + Hindi words -> Numbers & Separators
+ const dictionary=[
+  [/\b(ek|एक|one|ache)\b/g,' 1 '],
+  [/\b(do|दो|two|too|though|doe)\b/g,' 2 '],
+  [/\b(teen|तीन|three|tree)\b/g,' 3 '],
+  [/\b(char|chaar|चार|four|for)\b/g,' 4 '],
+  [/\b(paanch|panch|पांच|पाँच|five|punch)\b/g,' 5 '],
+  [/\b(chhe|che|छह|छे|six|say|shay)\b/g,' 6 '],
+  [/\b(saat|sat|सात|seven|saath)\b/g,' 7 '],
+  [/\b(aath|ath|आठ|eight|art|at)\b/g,' 8 '],
+  [/\b(nau|no|नौ|nine|know|now)\b/g,' 9 '],
+  [/\b(das|dus|दस|ten|thus)\b/g,' 10 '],
+  [/\b(gyarah|ग्यारह|eleven)\b/g,' 11 '],
+  [/\b(barah|bara|बारह|twelve)\b/g,' 12 '],
+  [/\b(terah|तेरह|thirteen)\b/g,' 13 '],
+  [/\b(chaudah|चौदह|fourteen)\b/g,' 14 '],
+  [/\b(pandrah|पंद्रह|fifteen)\b/g,' 15 '],
+  [/\b(solah|सोलह|sixteen)\b/g,' 16 '],
+  [/\b(satrah|सत्रह|seventeen)\b/g,' 17 '],
+  [/\b(atharah|अठारह|eighteen)\b/g,' 18 '],
+  [/\b(bees|bis|बीस|twenty)\b/g,' 20 '],
+  [/\b(chabbis|छब्बीस|twenty six)\b/g,' 26 '],
+  [/\b(tees|tis|तीस|thirty)\b/g,' 30 '],
+  [/\b(chalis|चालीस|forty)\b/g,' 40 '],
+  [/\b(pachas|पचास|fifty)\b/g,' 50 '],
+  [/\b(sau|so|सौ|hundred)\b/g,' 100 '],
+  [/\b(dedh sau|डेढ़ सौ)\b/g,' 150 '],
+  [/\b(do sau|दो सौ)\b/g,' 200 '],
+  [/\b(dhai sau|ढाई सौ)\b/g,' 250 '],
+  [/\b(teen sau|तीन सौ)\b/g,' 300 '],
+  [/\b(char sau|चार सौ)\b/g,' 400 '],
+  [/\b(paanch sau|पांच सौ)\b/g,' 500 '],
+  [/\b(hazar|hazaar|हजार|हज़ार|thousand)\b/g,' 1000 '],
+  // Separators ("by" misheard as bhai, buy, bye, baye, into, guna)
+  [/(\d)\s*(?:by|bhai|buy|bye|baye|बाय|x|×|\*|into|इनटू|गुणा|cross)\s*(\d)/g,'$1 by $2'],
+  // Hindi units
+  [/(?:फ्रेम|फ्रेम्स|पीस|रुपये|रुपए|का|के|की)/g,' ']
+ ];
 
-      let total = 0;
-      const multMatch = withoutPhone.match(/(\d+)\s*(?:x|\*|into|frames?|pieces?|pcs|nos?)\s*(?:each|@|rate|rs|rupees?|rupaye)?\s*(\d+)/i);
-      if (multMatch) {
-        total = parseInt(multMatch[1], 10) * parseInt(multMatch[2], 10);
-      } else {
-        const nums = withoutPhone.match(/\d+/g);
-        if (nums && nums.length >= 2) {
-          total = parseInt(nums[nums.length - 2], 10) * parseInt(nums[nums.length - 1], 10);
-        } else if (nums && nums.length === 1) {
-          total = parseInt(nums[0], 10);
-        }
-      }
+ dictionary.forEach(([regex,rep])=>{s=s.replace(regex,rep);});
+ // Combine compound Hindi numbers like "2 100" -> "200", "1 100 50" -> "150"
+ s=s.replace(/\b([1-9])\s+100\s+([1-9]\d)\b/g,(_,h,t)=>String(Number(h)*100+Number(t)));
+ s=s.replace(/\b([1-9])\s+100\b/g,(_,h)=>String(Number(h)*100));
+ return s.replace(/\s+/g,' ').trim();
+}
 
-      let namePart = withoutPhone.split(/,|\d|phone|mobile|frames?|pieces?|for/i)[0].trim();
-      if (!namePart) {
-        const forMatch = withoutPhone.match(/for\s+([a-zA-Z\s]+)/i);
-        namePart = forMatch ? forMatch[1].trim() : "Walk-in Customer";
-      }
-      namePart = namePart.replace(/\b\w/g, c => c.toUpperCase());
+function extractFromText(rawText){
+ const text=normalizeHinglish(rawText);
+ const nameMatch=(rawText.match(/(?:customer(?: name)?|naam|name|नाम)\s*(?:is|:|hai|है|pe|par)?\s*([^\d,]+)/i)||[]);
+ const customerName=nameMatch[1]?nameMatch[1].trim().split(/\s+/).slice(0,2).join(' '):'';
+ const compactDigits=text.replace(/(\d)\s+(?=\d)/g,'$1');
+ const phone=(compactDigits.match(/\b[6-9]\d{9}\b/)||[])[0]||'';
 
-      return {
-        customerName: namePart,
-        phone,
-        details: clean,
-        totalAmount: total
-      };
-    }
+ const items=[];
+ const strict=/(\d+(?:\.\d+)?)\s*by\s*(\d+(?:\.\d+)?)\D{0,35}?(\d+)\D{0,35}?(\d+(?:\.\d+)?)/g;
+ let m;
+ while((m=strict.exec(text))!==null){
+  items.push({width:m[1],height:m[2],qty:m[3],rate:m[4]});
+ }
+ return {customerName,phone,items,normalized:text};
+}
 
-    function saveOrder(parsed) {
-      const out = document.getElementById("transcript");
-      try {
-        const orders = readOrders();
-        const num = orders.length ? Number(orders[0].OrderID.slice(4)) + 1 : 1;
-        const order = {
-          OrderID: "ORD-" + num,
-          InvoiceNumber: "INV-" + num,
-          OrderDate: new Date().toLocaleDateString("en-IN"),
-          CustomerName: parsed.customerName,
-          Phone: parsed.phone,
-          Details: parsed.details,
-          TotalAmount: parsed.totalAmount,
-          Status: "Pending"
-        };
-        writeOrders([order, ...orders]);
-        renderLatestBill(order);
-        loadOrders();
-        out.textContent = `Bill ${order.InvoiceNumber} created!`;
-      } catch (err) {
-        out.textContent = "Could not save: " + err.message;
-      }
-    }
+function toggleBrowserVoice(){
+ if(listening){recognition?.stop();return;}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){
+  setVoiceMessage('Browser voice not supported. Add a free Gemini API key in Settings for universal voice.');
+  return;
+ }
+ recognition=new SR();
+ // hi-IN + maxAlternatives=5 captures Hindi AND Indian English accents far better than en-IN alone
+ recognition.lang='hi-IN';
+ recognition.maxAlternatives=5;
+ recognition.continuous=true;
+ recognition.interimResults=true;
+ let finalAlternatives=[];
+ let bestTranscript='';
 
-    function startVoice() {
-      const out = document.getElementById("transcript");
-      const btn = document.getElementById("micBtn");
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+ recognition.onstart=()=>{
+  setMicUI(true);
+  setVoiceMessage('Sun raha hoon… Hindi ya English mein bolein (e.g. "12 by 18 ke 4 frame 250 rupaye").');
+ };
 
-      if (!SpeechRecognition) {
-        out.textContent = "Speech API unavailable in this browser. Open in Google Chrome.";
-        return;
-      }
+ recognition.onresult=e=>{
+  let interim='';
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   if(e.results[i].isFinal){
+    const alts=[];
+    for(let a=0;a<e.results[i].length;a++)alts.push(e.results[i][a].transcript);
+    finalAlternatives.push(alts);
+    bestTranscript+=alts[0]+' ';
+   }else{
+    interim+=e.results[i][0].transcript;
+   }
+  }
+  setVoiceMessage('Suna: '+(bestTranscript+interim));
+ };
 
-      try {
-        const rec = new SpeechRecognition();
-        rec.lang = "en-IN";
-        rec.interimResults = false;
-        rec.maxAlternatives = 1;
+ recognition.onerror=e=>{
+  setMicUI(false);
+  setVoiceMessage('Mic error ('+e.error+'). Check mic permission or add a free Gemini API key in Settings.');
+ };
 
-        btn.classList.add("listening");
-        out.textContent = "Listening... speak now";
+ recognition.onend=()=>{
+  setMicUI(false);
+  if(!finalAlternatives.length)return;
 
-        rec.onresult = (e) => {
-          const spoken = e.results[0][0].transcript;
-          out.textContent = `Heard: "${spoken}" — Saving bill...`;
-          saveOrder(parseVoice(spoken));
-        };
+  // Test all speech recognition alternatives to find the one that yields valid frame items
+  let bestResult=null;
+  const candidateStrings=[bestTranscript.trim()];
+  if(finalAlternatives[0]){
+   finalAlternatives[0].forEach(alt=>candidateStrings.push(alt));
+  }
 
-        rec.onerror = (e) => {
-          btn.classList.remove("listening");
-          out.textContent = `Mic error (${e.error}): Allow Microphone in browser settings.`;
-        };
+  for(const cand of candidateStrings){
+   const parsed=extractFromText(cand);
+   if(parsed.items.length){
+    bestResult={...parsed,raw:cand};
+    break;
+   }
+  }
 
-        rec.onend = () => btn.classList.remove("listening");
-        rec.start();
-      } catch (err) {
-        btn.classList.remove("listening");
-        out.textContent = "Start error: " + err.message;
-      }
-    }
+  if(bestResult){
+   applyStructuredOrder(bestResult,`Voice ("${bestResult.raw}")`);
+  }else{
+   const fallback=extractFromText(bestTranscript.trim());
+   go('billing');
+   if(fallback.customerName)document.getElementById('customerName').value=fallback.customerName;
+   if(fallback.phone)document.getElementById('customerPhone').value=fallback.phone;
+   setVoiceMessage(`Suna: "${bestTranscript.trim()}" → Samjha: "${fallback.normalized}". Numbers clear nahi the, kripya manually check karein (ya Settings mein free Gemini API key daalein).`);
+  }
+ };
 
-    function buttons(o) {
-      return `
-        <button class="action pdf-btn" onclick="downloadPDF(findOrder('${o.OrderID}'))">PDF</button>
-        <button class="action wa-btn" onclick="shareWA(findOrder('${o.OrderID}'))">WhatsApp</button>`;
-    }
+ try{
+  recognition.start();
+ }catch(err){
+  setMicUI(false);
+  setVoiceMessage('Mic error: '+err.message);
+ }
+}
 
-    function findOrder(id) {
-      return allOrders.find(o => o.OrderID === id);
-    }
+function showSettings(){
+ const s=getSettings();
+ document.getElementById('shopName').value=s.shopName||'';
+ document.getElementById('geminiKey').value=s.geminiKey||'';
+ document.getElementById('settingsModal').classList.add('open');
+}
+function hideSettings(){document.getElementById('settingsModal').classList.remove('open');}
+function saveSettings(){
+ localStorage.setItem(SETTINGS,JSON.stringify({
+  shopName:document.getElementById('shopName').value.trim(),
+  geminiKey:document.getElementById('geminiKey').value.trim()
+ }));
+ applyShopBranding();
+ hideSettings();
+}
+function exportBackup(){const blob=new Blob([JSON.stringify(orders,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bolbill-orders-backup.json';a.click();URL.revokeObjectURL(a.href);}
+window.addEventListener('error',e=>{const d=document.createElement('div');d.className='notice';d.textContent='The app encountered an error: '+e.message;document.querySelector('.app').prepend(d);});
 
-    function renderLatestBill(o) {
-      document.getElementById("latestBill").innerHTML = `
-        <div class="bill-card" style="border: 1px solid #38bdf8;">
-          <div class="row"><strong>${o.InvoiceNumber} (${o.OrderID})</strong><span>${o.OrderDate}</span></div>
-          <div class="row"><span>Customer:</span><strong>${esc(o.CustomerName)}</strong></div>
-          <div class="row"><span>Details:</span><span>${esc(o.Details)}</span></div>
-          <div class="row"><span>Total Amount:</span><strong>₹${o.TotalAmount}</strong></div>
-          <div class="btns">${buttons(o)}</div>
-        </div>`;
-    }
-
-    function downloadPDF(o) {
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF();
-      doc.setFontSize(16);
-      doc.text("CUSTOM FRAME SHOP - INVOICE", 20, 20);
-      doc.setFontSize(11);
-      doc.text(`Invoice No: ${o.InvoiceNumber}   |   Order ID: ${o.OrderID}`, 20, 35);
-      doc.text(`Date: ${o.OrderDate}`, 20, 43);
-      doc.text(`Customer: ${o.CustomerName} ${o.Phone ? "(" + o.Phone + ")" : ""}`, 20, 51);
-      doc.line(20, 56, 190, 56);
-      doc.text(`Order Details: ${o.Details}`, 20, 66);
-      doc.setFontSize(13);
-      doc.text(`Total Bill: Rs. ${o.TotalAmount}`, 20, 80);
-      doc.setFontSize(10);
-      doc.text(`Status: ${o.Status} — Thank you for your business!`, 20, 95);
-      doc.save(`${o.InvoiceNumber}.pdf`);
-    }
-
-    function shareWA(o) {
-      const msg = `*Frame Shop Invoice*\nInvoice: *${o.InvoiceNumber}* (${o.OrderID})\nDate: ${o.OrderDate}\nCustomer: ${o.CustomerName}\nDetails: ${o.Details}\nTotal: *₹${o.TotalAmount}*\nStatus: ${o.Status}`;
-      const phone = o.Phone ? `91${o.Phone}` : "";
-      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
-    }
-
-    function markCompleted(orderId) {
-      writeOrders(readOrders().map(o => o.OrderID === orderId ? { ...o, Status: "Completed" } : o));
-      loadOrders();
-    }
-
-    function setFilter(f, el) {
-      currentFilter = f;
-      document.querySelectorAll(".stat").forEach(s => s.classList.remove("active"));
-      el.classList.add("active");
-      renderList();
-    }
-
-    function renderList() {
-      const filtered = currentFilter === "ALL" ? allOrders : allOrders.filter(o => o.Status === currentFilter);
-      document.getElementById("ordersList").innerHTML = filtered.map(o => `
-        <div class="order-item">
-          <div class="row"><strong>${o.OrderID} • ${esc(o.CustomerName)}</strong><span class="badge ${o.Status}">${o.Status}</span></div>
-          <div class="row"><span>${esc(o.Details)}</span><strong>₹${o.TotalAmount}</strong></div>
-          <div class="btns">
-            ${buttons(o)}
-            ${o.Status === "Pending" ? `<button class="action done-btn" onclick="markCompleted('${o.OrderID}')">Mark Completed</button>` : ""}
-          </div>
-        </div>`).join("");
-    }
-
-    function loadOrders() {
-      allOrders = readOrders();
-      document.getElementById("cTotal").textContent = allOrders.length;
-      document.getElementById("cPending").textContent = allOrders.filter(o => o.Status === "Pending").length;
-      document.getElementById("cCompleted").textContent = allOrders.filter(o => o.Status === "Completed").length;
-      renderList();
-    }
-
-    loadOrders();
-  </script>
+read();
+applyShopBranding();
+document.getElementById('orderDate').value=today();
+addItem();
+renderAll();
+</script>
 </body>
 </html>
